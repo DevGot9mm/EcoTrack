@@ -63,17 +63,29 @@ class StatsScreen extends StatelessWidget {
     final List<MapEntry<String, double>> top = ranked.take(4).toList();
     final double rankMax = top.isNotEmpty ? top.first.value : 1;
 
-    final double targetPerDay = store.weeklyTarget / 7;
+    final double targetPerDay = store.dailyTarget;
+    final String periodName = days == 7 ? 'week' : '30 days';
+    final double periodTarget = targetPerDay * days;
 
     final bool twoCol = context.windowSize == WindowSize.expanded;
-    const double twoColCardHeight = 320;
+    const double twoColCardHeight = 360;
 
     final Widget trendLegend = Wrap(
       spacing: 14,
       runSpacing: 8,
       children: <Widget>[
-        _legendItem(cs.leaf, 'Daily', '${fmt1(avg)} kg avg', cs),
-        _legendItem(cs.muted, 'Goal', '${fmt1(targetPerDay)} kg/day', cs),
+        _legendItem(
+          cs.leaf,
+          'Daily average',
+          '${fmt1(avg)} kg CO₂e/day',
+          cs,
+        ),
+        _legendItem(
+          cs.muted,
+          'Daily limit',
+          'Below ${fmt1(targetPerDay)} kg CO₂e/day',
+          cs,
+        ),
       ],
     );
     final Widget trendSection = _section(
@@ -81,10 +93,18 @@ class StatsScreen extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          const SectionHead(title: 'Your trend'),
+          SectionHead(
+            title: 'Your trend',
+            action: Text(
+              'Below ${fmt1(periodTarget)} kg/$periodName',
+              textAlign: TextAlign.end,
+              style: F.b(12, wght: 800, color: cs.ink2),
+            ),
+          ),
           SizedBox(
             height: twoCol ? twoColCardHeight : null,
             child: EcoCard(
+              key: const ValueKey<String>('stats-trend-card'),
               flat: true,
               padding: const EdgeInsets.fromLTRB(Eco.s16, 18, Eco.s16, 14),
               child: Column(
@@ -123,14 +143,15 @@ class StatsScreen extends StatelessWidget {
           SizedBox(
             height: twoCol ? twoColCardHeight : null,
             child: EcoCard(
+              key: const ValueKey<String>('stats-category-card'),
               flat: true,
               child: LayoutBuilder(
                 builder: (BuildContext context, BoxConstraints c) {
                   final bool wide = context.windowSize != WindowSize.compact;
                   final double donutSize =
-                      (c.maxWidth * (wide ? 0.4 : 0.32)).clamp(
+                      (c.maxWidth * (wide ? 0.5 : 0.32)).clamp(
                     100.0,
-                    wide ? 190.0 : 160.0,
+                    wide ? 250.0 : 160.0,
                   );
                   return Center(
                     child: Row(
@@ -233,7 +254,7 @@ class StatsScreen extends StatelessWidget {
                   gap: 10,
                   items: <Widget>[
                     StatTile(value: fmt1(sum), caption: 'kg CO₂e total'),
-                    StatTile(value: fmt1(avg), caption: 'kg per day'),
+                    StatTile(value: fmt1(avg), caption: 'kg CO₂e/day avg'),
                     StatTile(
                       value: '${store.streak}',
                       caption: 'day streak',
@@ -366,7 +387,7 @@ class StatsScreen extends StatelessWidget {
             Expanded(
               child: Text(
                 c.name,
-                style: F.b(14, wght: 800),
+                style: F.b(15, wght: 800),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
@@ -375,7 +396,7 @@ class StatsScreen extends StatelessWidget {
         ),
         const SizedBox(height: 2),
         Text('$pc% · ${kgText(value)}',
-            style: F.b(13, height: 1.45, color: cs.muted)),
+            style: F.b(14, height: 1.45, color: cs.muted)),
       ],
     );
   }
@@ -440,15 +461,18 @@ class _ImpactCenterState extends State<_ImpactCenter> {
     final ColorScheme cs = Theme.of(context).colorScheme;
     final Color statusColor;
     final String status;
-    if (widget.average <= widget.target) {
+    if (widget.average < widget.target) {
       statusColor = cs.leaf;
-      status = 'On track';
+      status = 'Below target';
+    } else if (widget.average <= widget.target * 1.000001) {
+      statusColor = cs.leaf;
+      status = 'At target';
     } else if (widget.average <= widget.target * 1.25) {
       statusColor = cs.amber;
-      status = 'Near goal';
+      status = 'Slightly above';
     } else {
       statusColor = cs.danger;
-      status = 'Above goal';
+      status = 'Above target';
     }
 
     return MouseRegion(
@@ -496,14 +520,6 @@ class _ImpactCenterState extends State<_ImpactCenter> {
                             '${fmt1(widget.average)} kg/day',
                             textAlign: TextAlign.center,
                             style: F.b(11.5, wght: 800, color: cs.ink),
-                          ),
-                        ),
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            'Goal ${fmt1(widget.target)} kg/day',
-                            textAlign: TextAlign.center,
-                            style: F.b(10, wght: 700, color: cs.muted),
                           ),
                         ),
                       ],

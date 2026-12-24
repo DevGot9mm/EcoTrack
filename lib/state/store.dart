@@ -52,6 +52,14 @@ const List<TabSpec> kTabs = <TabSpec>[
   TabSpec(AppRoute.profile, 'Profile', 'user'),
 ];
 
+const List<AppRoute> _tutorialTabRoutes = <AppRoute>[
+  AppRoute.home,
+  AppRoute.history,
+  AppRoute.stats,
+  AppRoute.challenges,
+  AppRoute.profile,
+];
+
 /* ==========================================================================
    Store
    ========================================================================== */
@@ -101,6 +109,8 @@ class EcoStore extends ChangeNotifier {
   final Map<String, bool> openTips = <String, bool>{};
   Entry? lastActivity;
   bool isDark = false;
+  bool tutorialActive = false;
+  int tutorialStep = 0;
 
   String toastText = '';
   IconData toastIcon = Icons.check;
@@ -273,6 +283,57 @@ class EcoStore extends ChangeNotifier {
     _emit();
   }
 
+  AppRoute? get tutorialTabTarget {
+    if (!tutorialActive) return null;
+    if (tutorialStep < _tutorialTabRoutes.length) {
+      return _tutorialTabRoutes[tutorialStep];
+    }
+    if (tutorialStep == _tutorialTabRoutes.length) return AppRoute.home;
+    return null;
+  }
+
+  bool get tutorialShowsFab => tutorialActive && tutorialStep == 6;
+
+  String get tutorialStepLabel => 'Step ${tutorialStep + 1} of 7';
+
+  String get tutorialInstruction => switch (tutorialStep) {
+        0 => 'Home shows your daily footprint, weekly trend, and quick wins. '
+            'Tap Home to continue.',
+        1 => 'History lets you review and delete activities you have logged. '
+            'Tap History to continue.',
+        2 => 'Stats helps you compare your emissions over time. '
+            'Tap Stats to continue.',
+        3 => 'Challenges gives you small actions to try and rewards to earn. '
+            'Tap Challenges to continue.',
+        4 => 'Profile keeps your progress, preferences, and carbon limits. '
+            'Tap Profile to continue.',
+        5 => 'Return to Home to see your daily dashboard again.',
+        _ => 'Log activity lets you record a trip, meal, or home-energy use. '
+            'Tap it to start an entry.',
+      };
+
+  void startTutorial() {
+    tutorialActive = true;
+    tutorialStep = 0;
+    go(AppRoute.home);
+  }
+
+  void finishTutorial() {
+    tutorialActive = false;
+    tutorialStep = 0;
+    _emit();
+  }
+
+  void selectTab(AppRoute route) {
+    if (!tutorialActive) {
+      go(route);
+      return;
+    }
+    if (tutorialTabTarget != route) return;
+    tutorialStep++;
+    go(route);
+  }
+
   /* ---- Feedback --------------------------------------------------------- */
 
   void toast(String msg, [IconData? icon]) {
@@ -427,10 +488,13 @@ class EcoStore extends ChangeNotifier {
   void pickCustomActivity(String name, double totalCo2e) {
     final String trimmedName = name.trim();
     if (addCat == null ||
-        trimmedName.length < 2 ||
+        trimmedName.isEmpty ||
         !totalCo2e.isFinite ||
         totalCo2e < 0) {
-      throw ArgumentError('Custom activity needs a name, category, and total.');
+      throw ArgumentError(
+        'Custom activity needs a non-empty name, a category, and a '
+        'finite non-negative CO₂e total.',
+      );
     }
     final String key = 'custom_${DateTime.now().microsecondsSinceEpoch}';
     final Cat category = catOf(addCat!);
@@ -687,7 +751,10 @@ class EcoStore extends ChangeNotifier {
     dailyTarget = v;
     weeklyTarget = v * 7;
     _emit();
-    toast('Daily goal set to ${fmt1(dailyTarget)} kg', kIcons['target']);
+    toast(
+      'Daily limit set to ${fmt1(dailyTarget)} kg CO₂e/day',
+      kIcons['target'],
+    );
   }
 
   void setDistanceUnit(String unit) {
@@ -701,6 +768,8 @@ class EcoStore extends ChangeNotifier {
   void signOut() {
     _toastTimer?.cancel();
     onboarded = false;
+    tutorialActive = false;
+    tutorialStep = 0;
     playerName = 'Aya';
     playerAvatar = 'image.png';
     points = 1520;

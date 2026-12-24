@@ -17,13 +17,44 @@ class EcoTabBar extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final int selectedIndex =
         kTabs.indexWhere((TabSpec tab) => tab.route == store.activeTab);
+    Widget destinationIcon(TabSpec tab, {required bool selected}) {
+      final bool highlighted = store.tutorialTabTarget == tab.route;
+      final IconData icon = selected
+          ? kSelectedIcons[tab.icon] ?? kIcons[tab.icon]!
+          : kIcons[tab.icon]!;
+      return AnimatedContainer(
+        duration: Eco.dur2,
+        width: 32,
+        height: 32,
+        decoration: highlighted
+            ? BoxDecoration(
+                color: cs.amberTint,
+                shape: BoxShape.circle,
+                border: Border.all(color: cs.amber, width: 2),
+                boxShadow: <BoxShadow>[
+                  BoxShadow(
+                    color: cs.amber.withValues(alpha: 0.45),
+                    blurRadius: 12,
+                  ),
+                ],
+              )
+            : null,
+        child: Center(
+          child: Opacity(
+            opacity: store.tutorialActive && !highlighted ? 0.38 : 1,
+            child: Icon(icon, size: 20),
+          ),
+        ),
+      );
+    }
+
     final List<NavigationDestination> destinations = kTabs
         .map(
           (TabSpec tab) => NavigationDestination(
-            icon: Icon(kIcons[tab.icon]),
-            selectedIcon: Icon(kSelectedIcons[tab.icon] ?? kIcons[tab.icon]),
+            icon: destinationIcon(tab, selected: false),
+            selectedIcon: destinationIcon(tab, selected: true),
             label: tab.label,
-            tooltip: tab.label == 'Profile' ? '' : null,
+            tooltip: '',
           ),
         )
         .toList();
@@ -40,12 +71,13 @@ class EcoTabBar extends StatelessWidget {
           child: NavigationRail(
             selectedIndex: selectedIndex,
             labelType: NavigationRailLabelType.all,
-            onDestinationSelected: (int index) => store.go(kTabs[index].route),
+            onDestinationSelected: (int index) =>
+                store.selectTab(kTabs[index].route),
             destinations: kTabs
                 .map(
                   (TabSpec tab) => NavigationRailDestination(
-                    icon: Icon(kIcons[tab.icon]),
-                    selectedIcon: Icon(kSelectedIcons[tab.icon] ?? kIcons[tab.icon]),
+                    icon: destinationIcon(tab, selected: false),
+                    selectedIcon: destinationIcon(tab, selected: true),
                     label: Text(tab.label),
                   ),
                 )
@@ -66,7 +98,8 @@ class EcoTabBar extends StatelessWidget {
         bottom: true,
         child: NavigationBar(
           selectedIndex: selectedIndex,
-          onDestinationSelected: (int index) => store.go(kTabs[index].route),
+          onDestinationSelected: (int index) =>
+              store.selectTab(kTabs[index].route),
           destinations: destinations,
         ),
       ),

@@ -31,11 +31,10 @@ class HomeScreen extends StatelessWidget {
     final bool improved = delta <= 0;
     final Map<CarbonCategory, double> t = store.catTotals(store.inRange(0, 6));
     final double weekTotal = tw > 0 ? tw : 1;
-    final int targetPct = clampInt(
-      ((todayTotal / store.dailyTarget) * 100).round(),
-      0,
-      100,
-    );
+    final int targetPct = store.dailyTarget > 0
+        ? ((todayTotal / store.dailyTarget) * 100).round()
+        : 0;
+    final double targetProgress = clampDouble(targetPct / 100, 0, 1);
 
     final List<DayBar> days = <DayBar>[];
     for (int d = 6; d >= 0; d--) {
@@ -112,7 +111,7 @@ class HomeScreen extends StatelessWidget {
           // ---- Hero -----------------------------------------------------
           HPad(
             child: _HomeBannerCarousel(
-              height: 268,
+              height: 236,
               cards: <Widget>[
                 _HomeBannerCard(
                   key: const ValueKey<String>('home-banner-today-card'),
@@ -129,47 +128,36 @@ class HomeScreen extends StatelessWidget {
                         children: <Widget>[
                           Expanded(
                             child: Text(
-                              'Daily goal ${fmt1(store.dailyTarget)} kg',
-                              style: F.b(12, wght: 700, color: Eco.onHeroMedium),
+                              'Below ${fmt1(store.dailyTarget)} kg/day',
+                              style:
+                                  F.b(12, wght: 700, color: Eco.onHeroMedium),
                             ),
                           ),
                           Text(
-                            '$targetPct%',
+                            '$targetPct% used',
                             style: F.b(12, wght: 800, color: Colors.white),
                           ),
                         ],
                       ),
                       const SizedBox(height: 7),
                       EcoBar(
-                        value: targetPct / 100,
+                        value: targetProgress,
                         color: cs.leaf,
                         track: Eco.heroOverlay18,
                       ),
                     ],
                   ),
-                  buttonLabel: 'Log activity',
-                  buttonIcon: 'plus',
-                  buttonKey: const ValueKey<String>(
-                    'home-banner-log-button',
-                  ),
-                  onPressed: store.openAdd,
                 ),
                 _HomeBannerCard(
                   mascot: 'face-excited',
                   eyebrow: 'A QUICK WIN',
                   title: 'Make your next choice count',
                   subtitle: 'Find easy ideas for lighter trips, meals, and '
-                      'home energy.',
+                      'home energy on our Tips page.',
                   detail: _BannerNote(
                     icon: 'tips',
                     text: 'One practical idea at a time',
                   ),
-                  buttonLabel: 'Explore Eco Tips',
-                  buttonIcon: 'arrowRight',
-                  buttonKey: const ValueKey<String>(
-                    'home-banner-tips-button',
-                  ),
-                  onPressed: () => store.openTipFromRail('t1'),
                 ),
                 _HomeBannerCard(
                   mascot: 'face-happy',
@@ -178,15 +166,9 @@ class HomeScreen extends StatelessWidget {
                   subtitle: 'Your small daily actions are building a greener '
                       'routine.',
                   detail: _BannerNote(
-                    icon: 'trophy',
+                    icon: 'flag',
                     text: 'Check in on this week’s challenges',
                   ),
-                  buttonLabel: 'View challenges',
-                  buttonIcon: 'flag',
-                  buttonKey: const ValueKey<String>(
-                    'home-banner-challenges-button',
-                  ),
-                  onPressed: () => store.go(AppRoute.challenges),
                 ),
               ],
             ),
@@ -201,7 +183,7 @@ class HomeScreen extends StatelessWidget {
                   SectionHead(
                     title: 'This week',
                     action: Text(
-                      '${fmt1(tw)} kg of ${fmt1(store.weeklyTarget)} kg goal',
+                      'Below ${fmt1(store.weeklyTarget)} kg/week',
                       textAlign: TextAlign.end,
                       style: F.b(13, wght: 800, color: cs.ink2),
                     ),
@@ -225,7 +207,8 @@ class HomeScreen extends StatelessWidget {
                           improved
                               ? 'You are ${delta.abs()}% below last week — about '
                                   '${fmt1((lw - tw).abs())} kg kept out of the air.'
-                              : 'You are $delta% above last week. One swapped trip usually closes the gap.',
+                              : 'Your emissions are $delta% higher than last '
+                                  'week. Try one lower-carbon swap to bring them down.',
                           style: F.b(13, height: 1.45, color: cs.muted),
                         ),
                       ],
@@ -354,11 +337,13 @@ class HomeScreen extends StatelessWidget {
                                 : 'check',
                         tone: completed
                             ? EcoButtonTone.ghost
-                            : checkedInToday
-                                ? EcoButtonTone.ghost
-                                : EcoButtonTone.primary,
+                            : claimable
+                                ? EcoButtonTone.amber
+                                : checkedInToday
+                                    ? EcoButtonTone.ghost
+                                    : EcoButtonTone.primary,
                         block: true,
-                        onPressed: completed || checkedInToday
+                        onPressed: completed || (checkedInToday && !claimable)
                             ? null
                             : () {
                                 if (claimable) {
@@ -707,10 +692,6 @@ class _HomeBannerCard extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.detail,
-    required this.buttonLabel,
-    required this.buttonIcon,
-    required this.buttonKey,
-    required this.onPressed,
   });
 
   final String mascot;
@@ -718,10 +699,6 @@ class _HomeBannerCard extends StatelessWidget {
   final String title;
   final String subtitle;
   final Widget detail;
-  final String buttonLabel;
-  final String buttonIcon;
-  final Key buttonKey;
-  final VoidCallback onPressed;
 
   @override
   Widget build(BuildContext context) {
@@ -749,7 +726,8 @@ class _HomeBannerCard extends StatelessWidget {
                     children: <Widget>[
                       Text(
                         eyebrow.toUpperCase(),
-                        style: F.eyebrow(context).copyWith(color: Eco.onHeroLow),
+                        style:
+                            F.eyebrow(context).copyWith(color: Eco.onHeroLow),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -768,7 +746,7 @@ class _HomeBannerCard extends StatelessWidget {
                           height: 1.3,
                           color: Eco.onHeroMedium,
                         ),
-                        maxLines: 2,
+                        maxLines: 3,
                         overflow: TextOverflow.ellipsis,
                       ),
                     ],
@@ -784,16 +762,6 @@ class _HomeBannerCard extends StatelessWidget {
               alignment: Alignment.topLeft,
               child: detail,
             ),
-          ),
-          const SizedBox(height: Eco.s8),
-          EcoButton(
-            key: buttonKey,
-            label: buttonLabel,
-            leading: buttonIcon,
-            tone: EcoButtonTone.onDark,
-            block: true,
-            minHeight: 44,
-            onPressed: onPressed,
           ),
         ],
       ),

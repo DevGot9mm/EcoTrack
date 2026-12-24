@@ -196,7 +196,7 @@ class _FeaturedChallengeCard extends StatelessWidget {
                             : 'check',
                     tone: isDone ? EcoButtonTone.onDark : EcoButtonTone.amber,
                     block: true,
-                    onPressed: isDone || checkedInToday
+                    onPressed: isDone || (checkedInToday && !isClaimable)
                         ? null
                         : () {
                             if (isClaimable) {

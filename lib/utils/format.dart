@@ -25,21 +25,6 @@ const List<String> _weekdayShort = <String>[
   'Sun',
 ];
 
-const List<String> _monthLong = <String>[
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-];
-
 const List<String> _monthShort = <String>[
   'Jan',
   'Feb',
@@ -82,8 +67,8 @@ String groupThousands(int n) {
   return '${n < 0 ? '-' : ''}$out';
 }
 
-String longDate(DateTime d) =>
-    '${_weekdayLong[d.weekday - 1]} ${d.day} ${_monthLong[d.month - 1]}';
+String longDate(DateTime d) => '${_weekdayLong[d.weekday - 1]}, ${d.day} '
+    '${_monthShort[d.month - 1]} ${d.year}';
 
 String weekdayShort(DateTime d) => _weekdayShort[d.weekday - 1];
 

@@ -3,13 +3,187 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:ecotrack/main.dart';
+import 'package:ecotrack/core/icons.dart';
+import 'package:ecotrack/models/models.dart';
+import 'package:ecotrack/screens/auth_screen.dart';
+import 'package:ecotrack/screens/history_screen.dart';
 import 'package:ecotrack/screens/add_activity_screen.dart';
 import 'package:ecotrack/state/store.dart';
 import 'package:ecotrack/core/theme.dart';
 import 'package:ecotrack/widgets/celebrations.dart';
 import 'package:ecotrack/widgets/common.dart';
+import 'package:ecotrack/widgets/eco_dialog.dart';
 
 void main() {
+  testWidgets('welcome starts sign-up and hides skip on the last slide',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const EcoTrackApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Skip'), findsNothing);
+    await tester.tap(find.text('Get started'));
+    await tester.pumpAndSettle();
+    expect(find.text('Join EcoTrack'), findsOneWidget);
+    expect(find.byType(TextField), findsNWidgets(3));
+
+    await tester.tap(find.byType(EcoIconButton).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('I already have an account'));
+    await tester.pumpAndSettle();
+    expect(find.text('Welcome back'), findsOneWidget);
+    expect(find.byType(TextField), findsNWidgets(2));
+  });
+
+  testWidgets(
+      'auth validation explains short passwords and accepts a one-character name',
+      (WidgetTester tester) async {
+    final EcoStore loginStore = EcoStore();
+    addTearDown(loginStore.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ecoTheme(),
+        home: EcoScope(
+          notifier: loginStore,
+          child: const AuthScreen(),
+        ),
+      ),
+    );
+    expect(find.text('you@example.com'), findsOneWidget);
+    await tester.tap(find.byType(TextField).first);
+    await tester.pump();
+    expect(find.text('you@example.com'), findsNothing);
+    await tester.enterText(find.byType(TextField).at(0), 'person@example.com');
+    await tester.enterText(find.byType(TextField).at(1), 'short');
+    await tester.tap(find.widgetWithText(EcoButton, 'Log in'));
+    await tester.pumpAndSettle();
+    expect(find.text('The password is incorrect.'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    final EcoStore signupStore = EcoStore()..authMode = 'signup';
+    addTearDown(signupStore.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ecoTheme(),
+        home: EcoScope(
+          notifier: signupStore,
+          child: const AuthScreen(),
+        ),
+      ),
+    );
+    await tester.enterText(find.byType(TextField).at(0), '0');
+    await tester.enterText(find.byType(TextField).at(1), 'person@example.com');
+    await tester.enterText(find.byType(TextField).at(2), 'password8');
+    await tester.tap(find.text('Create my account'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(signupStore.playerName, '0');
+    expect(find.text('Would you like a quick tutorial?'), findsOneWidget);
+    expect(find.byType(EcoDialog), findsOneWidget);
+    await tester.tap(find.text('Not now'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 3));
+  });
+
+  testWidgets('Google sign-in skips the tutorial while sign-up offers it',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final EcoStore loginStore = EcoStore()..authMode = 'login';
+    addTearDown(loginStore.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ecoTheme(),
+        home: EcoScope(
+          notifier: loginStore,
+          child: const AuthScreen(),
+        ),
+      ),
+    );
+    await tester.ensureVisible(find.text('Continue with Google account'));
+    await tester.tap(find.text('Continue with Google account'));
+    await tester.pumpAndSettle();
+    expect(loginStore.route, AppRoute.home);
+    expect(find.text('Would you like a quick tutorial?'), findsNothing);
+
+    final EcoStore signupStore = EcoStore()..authMode = 'signup';
+    addTearDown(signupStore.dispose);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ecoTheme(),
+        home: EcoScope(
+          notifier: signupStore,
+          child: const AuthScreen(),
+        ),
+      ),
+    );
+    await tester.ensureVisible(find.text('Continue with Google account'));
+    await tester.tap(find.text('Continue with Google account'));
+    await tester.pumpAndSettle();
+    expect(signupStore.route, AppRoute.home);
+    expect(find.text('Would you like a quick tutorial?'), findsOneWidget);
+    expect(find.byType(EcoDialog), findsOneWidget);
+    await tester.tap(find.text('Not now'));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('guest tutorial walks through the tabs and starts an activity',
+      (WidgetTester tester) async {
+    debugDisableCelebrationAnimations = true;
+    addTearDown(() => debugDisableCelebrationAnimations = false);
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const EcoTrackApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Skip'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Continue as guest'));
+    await tester.pumpAndSettle();
+    expect(find.text('Would you like a quick tutorial?'), findsOneWidget);
+    expect(find.byType(EcoDialog), findsOneWidget);
+    await tester.tap(find.text('Show me around'));
+    await tester.pumpAndSettle();
+
+    final List<String> destinations = <String>[
+      'Home',
+      'History',
+      'Stats',
+      'Challenges',
+      'Profile',
+      'Home',
+    ];
+    for (int i = 0; i < destinations.length; i++) {
+      expect(find.text('Step ${i + 1} of 7'), findsOneWidget);
+      await tester.tap(find.text(destinations[i]).last);
+      await tester.pumpAndSettle();
+    }
+
+    expect(find.text('Step 7 of 7'), findsOneWidget);
+    await tester.tap(find.byType(EcoFab));
+    await tester.pumpAndSettle();
+    expect(find.text('Why not log your first activity?'), findsOneWidget);
+    expect(find.byType(EcoDialog), findsOneWidget);
+    final EcoStore store = EcoScope.of(
+        tester.element(find.text('Why not log your first activity?')));
+    expect(store.route, AppRoute.add);
+    await tester.tap(find.text('Let’s get started'));
+    await tester.pumpAndSettle();
+    expect(find.text('Step 1 of 3'), findsOneWidget);
+  });
+
   testWidgets('food logger lets people choose a cooking method',
       (WidgetTester tester) async {
     final EcoStore store = EcoStore();
@@ -80,12 +254,22 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(TextField), findsNWidgets(2));
-    await tester.enterText(find.byType(TextField).at(0), 'Homemade curry');
+    await tester.enterText(find.byType(TextField).at(0), '7');
+    await tester.enterText(find.byType(TextField).at(1), 'words');
+    await tester.tap(find.text('Use this estimate'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'Use numbers only for total emissions, such as 2.5 kg CO₂e.',
+      ),
+      findsOneWidget,
+    );
+
     await tester.enterText(find.byType(TextField).at(1), '2.37');
     await tester.tap(find.text('Use this estimate'));
     await tester.pumpAndSettle();
 
-    expect(store.activityOf(store.addKey!)?.name, 'Homemade curry');
+    expect(store.activityOf(store.addKey!)?.name, '7');
     expect(store.activityOf(store.addKey!)?.factor, 2.37);
     await tester.tap(find.text('Save activity'));
     await tester.pumpAndSettle();
@@ -115,9 +299,7 @@ void main() {
     expect(find.text('Welcome back'), findsOneWidget);
     expect(find.byType(TextField), findsNWidgets(2));
 
-    await tester.ensureVisible(find.text('Continue as guest'));
-    await tester.tap(find.text('Continue as guest'));
-    await tester.pumpAndSettle();
+    await _continueAsGuestWithoutTutorial(tester);
 
     expect(find.textContaining(', Guest'), findsOneWidget);
 
@@ -250,6 +432,8 @@ void main() {
     await tester.tap(find.text('Stats').last);
     await tester.pumpAndSettle();
     expect(find.text('Statistics'), findsOneWidget);
+    expect(find.text('Below 42.0 kg/week'), findsOneWidget);
+    expect(find.text('Below 6.0 kg CO₂e/day'), findsOneWidget);
 
     await tester.tap(find.text('Challenges').last);
     await tester.pumpAndSettle();
@@ -338,6 +522,7 @@ void main() {
     await tester.tap(find.text('Log out'));
     await tester.pumpAndSettle();
     expect(find.text('Log out?'), findsOneWidget);
+    expect(find.byType(EcoDialog), findsOneWidget);
     await tester.tap(find.text('Log out').last);
     await tester.pumpAndSettle();
     expect(find.text('Meet Eco'), findsOneWidget);
@@ -357,14 +542,16 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Skip'));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Continue as guest'));
-    await tester.tap(find.text('Continue as guest'));
-    await tester.pumpAndSettle();
+    await _continueAsGuestWithoutTutorial(tester);
 
     await tester.tap(find.byIcon(Icons.tips_and_updates_outlined));
     await tester.pumpAndSettle();
 
     await tester.ensureVisible(find.text('Saved'));
+    expect(
+      tester.getTopLeft(find.text('Saved')).dx,
+      greaterThan(tester.getTopRight(find.text('All')).dx),
+    );
     await tester.tap(find.text('Saved'));
     await tester.pumpAndSettle();
     expect(find.text('No saved tips yet'), findsOneWidget);
@@ -391,5 +578,70 @@ void main() {
       ),
       findsOneWidget,
     );
+    final Finder savedTip = find
+        .ancestor(
+          of: find.text('Walk trips under 2 km'),
+          matching: find.byType(EcoCard),
+        )
+        .first;
+    expect(
+      find.descendant(
+        of: savedTip,
+        matching: find.byWidgetPredicate(
+          (Widget widget) => widget is EcoIcon && widget.name == 'bookmark',
+        ),
+      ),
+      findsNothing,
+    );
   });
+
+  testWidgets('history rows open the same details on tap and long press',
+      (WidgetTester tester) async {
+    final EcoStore store = EcoStore();
+    addTearDown(store.dispose);
+    final Entry entry = store.sortedActivities.first;
+    final String activityName = store.activityOf(entry.key)!.name;
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ecoTheme(),
+        home: EcoScope(
+          notifier: store,
+          child: const Scaffold(body: HistoryScreen()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final Finder row = find.text(activityName).first;
+    await tester.ensureVisible(row);
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    expect(find.text('Delete this entry'), findsOneWidget);
+
+    Navigator.of(tester.element(find.text('Delete this entry'))).pop();
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(row);
+    await tester.longPress(row);
+    await tester.pumpAndSettle();
+    expect(find.text('Delete this entry'), findsOneWidget);
+    await tester.tap(find.text('Delete this entry'));
+    await tester.pumpAndSettle();
+    expect(store.activities.any((Entry item) => item.id == entry.id), isFalse);
+    await tester.pump(const Duration(seconds: 3));
+  });
+}
+
+Future<void> _continueAsGuestWithoutTutorial(WidgetTester tester) async {
+  await tester.ensureVisible(find.text('Continue as guest'));
+  await tester.tap(find.text('Continue as guest'));
+  await tester.pumpAndSettle();
+  if (find.text('Would you like a quick tutorial?').evaluate().isNotEmpty) {
+    await tester.tap(find.text('Not now'));
+    await tester.pumpAndSettle();
+  }
 }

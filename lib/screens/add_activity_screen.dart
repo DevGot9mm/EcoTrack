@@ -611,17 +611,28 @@ class _CustomActivityFormState extends State<_CustomActivityForm> {
   }
 
   void _save(BuildContext context) {
-    final double? total =
-        double.tryParse(_co2e.text.trim().replaceAll(',', '.'));
-    if (_name.text.trim().length < 2) {
-      setState(() => _error = 'Enter a name with at least two characters.');
+    final String name = _name.text.trim();
+    final String totalText = _co2e.text.trim();
+    final double? total = double.tryParse(totalText.replaceAll(',', '.'));
+    if (name.isEmpty) {
+      setState(() => _error = 'Enter an activity name; one character is okay.');
       return;
     }
-    if (total == null || !total.isFinite || total < 0) {
-      setState(() => _error = 'Enter a valid total of 0 or more kg CO₂e.');
+    if (totalText.isEmpty) {
+      setState(() => _error = 'Enter the total emissions in kg CO₂e.');
       return;
     }
-    widget.store.pickCustomActivity(_name.text, total);
+    if (total == null || !total.isFinite) {
+      setState(() => _error =
+          'Use numbers only for total emissions, such as 2.5 kg CO₂e.');
+      return;
+    }
+    if (total < 0) {
+      setState(() => _error =
+          'Total emissions cannot be negative. Enter 0 or more kg CO₂e.');
+      return;
+    }
+    widget.store.pickCustomActivity(name, total);
     Navigator.pop(context);
   }
 
@@ -645,14 +656,24 @@ class _CustomActivityFormState extends State<_CustomActivityForm> {
           controller: _name,
           autofocus: true,
           textCapitalization: TextCapitalization.sentences,
-          decoration: const InputDecoration(labelText: 'Activity name'),
+          onChanged: (_) {
+            if (_error != null) setState(() => _error = null);
+          },
+          decoration: const InputDecoration(
+            labelText: 'Activity name',
+            helperText: 'A single letter or number is okay.',
+          ),
         ),
         const SizedBox(height: 10),
         TextField(
           controller: _co2e,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          onChanged: (_) {
+            if (_error != null) setState(() => _error = null);
+          },
           decoration: const InputDecoration(
             labelText: 'Total emissions',
+            helperText: 'Numbers only; enter the total for one activity.',
             suffixText: 'kg CO₂e',
           ),
         ),

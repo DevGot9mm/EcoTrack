@@ -73,23 +73,25 @@ class _GoalsSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        const SectionHead(title: "This week's goal"),
+        const SectionHead(title: 'Carbon limits'),
         EcoCard(
           flat: true,
           padding: const EdgeInsets.all(Eco.s16),
           child: Column(
             children: <Widget>[
               _GoalProgress(
-                label: 'Weekly carbon goal',
+                label: 'Weekly carbon limit',
                 value: weekTotal,
                 target: store.weeklyTarget,
+                period: 'week',
                 categories: store.catTotals(store.inRange(0, 6)),
               ),
               const SizedBox(height: Eco.s16),
               _GoalProgress(
-                label: 'Daily carbon goal',
+                label: 'Daily carbon limit',
                 value: todayTotal,
                 target: store.dailyTarget,
+                period: 'day',
                 categories: store.catTotals(store.inRange(0, 0)),
               ),
             ],
@@ -105,18 +107,20 @@ class _GoalProgress extends StatelessWidget {
     required this.label,
     required this.value,
     required this.target,
+    required this.period,
     required this.categories,
   });
 
   final String label;
   final double value;
   final double target;
+  final String period;
   final Map<CarbonCategory, double> categories;
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final String targetText = '${fmt1(target)} kg';
+    final String targetText = 'Below ${fmt1(target)} kg/$period';
     final double progress = target <= 0 ? 0 : clampDouble(value / target, 0, 1);
 
     return Column(
@@ -138,6 +142,18 @@ class _GoalProgress extends StatelessWidget {
           total: value,
           categories: categories,
           height: 6,
+        ),
+        const SizedBox(height: Eco.s4),
+        Align(
+          alignment: Alignment.centerRight,
+          child: Text(
+            '${fmt1(value)} kg used this $period',
+            style: F.role(
+              context.type.labelSmall!,
+              wght: 700,
+              color: cs.muted,
+            ),
+          ),
         ),
       ],
     );
@@ -276,4 +292,3 @@ void _showAvatarPicker(BuildContext context, EcoStore store) {
     ),
   );
 }
-

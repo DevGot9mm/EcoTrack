@@ -70,6 +70,14 @@ class _FilterBar extends StatelessWidget {
         children: <Widget>[
           _filterChip('All', TipFilter.all, store, cs),
           const SizedBox(width: Eco.s8),
+          _filterChip(
+            'Saved',
+            TipFilter.saved,
+            store,
+            cs,
+            icon: 'bookmark',
+          ),
+          const SizedBox(width: Eco.s8),
           ...kCatOrder.map((CarbonCategory category) {
             final c = catOf(category);
             return _filterChip(
@@ -79,14 +87,6 @@ class _FilterBar extends StatelessWidget {
               cs,
             );
           }),
-          const SizedBox(width: Eco.s8),
-          _filterChip(
-            'Saved',
-            TipFilter.saved,
-            store,
-            cs,
-            icon: 'bookmark',
-          ),
         ],
       ),
     );
@@ -191,8 +191,6 @@ class _TipCard extends StatelessWidget {
                             ],
                           ),
                         ),
-                        if (store.savedTips[tip.id] ?? false)
-                          EcoIcon('bookmark', size: 20, color: cs.amber),
                       ],
                     ),
                   ),
@@ -245,7 +243,7 @@ class _TipCard extends StatelessWidget {
               EcoIconButton(
                 store.savedTips[tip.id] ?? false ? 'bookmarkOn' : 'bookmark',
                 plain: true,
-                iconSize: 18,
+                iconSize: 22,
                 iconColor:
                     (store.savedTips[tip.id] ?? false) ? cs.amber : cs.ink2,
                 onPressed: () => store.toggleTipSave(tip.id),

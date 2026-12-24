@@ -10,6 +10,7 @@ class Pressable extends StatefulWidget {
     super.key,
     required this.child,
     this.onTap,
+    this.onLongPress,
     this.scale = 0.975,
     this.fillWidth = false,
     this.borderRadius = const BorderRadius.all(Radius.circular(Eco.rCard)),
@@ -17,6 +18,7 @@ class Pressable extends StatefulWidget {
 
   final Widget child;
   final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
   final double scale;
   final bool fillWidth;
   final BorderRadius borderRadius;
@@ -49,12 +51,13 @@ class _PressableState extends State<Pressable> {
     }
     return Semantics(
       button: true,
-      enabled: widget.onTap != null,
-      child: widget.onTap == null
+      enabled: widget.onTap != null || widget.onLongPress != null,
+      child: widget.onTap == null && widget.onLongPress == null
           ? child
           : GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: widget.onTap,
+              onLongPress: widget.onLongPress,
               onTapDown: (_) => _setDown(true),
               onTapUp: (_) => _setDown(false),
               onTapCancel: () => _setDown(false),
@@ -295,58 +298,58 @@ class _FlipIconButtonState extends State<FlipIconButton>
   @override
   Widget build(BuildContext context) {
     return MouseRegion(
-        cursor: SystemMouseCursors.click,
-        onEnter: (_) => _controller.forward(),
-        onExit: (_) => _controller.reverse(),
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: widget.onPressed,
-          onTapDown: (_) => _controller.forward(),
-          onTapUp: (_) => _controller.reverse(),
-          onTapCancel: () => _controller.reverse(),
-          child: AnimatedBuilder(
-            animation: _progress,
-            builder: (BuildContext context, Widget? child) {
-              final double t = _progress.value;
-              final Matrix4 frontMatrix = Matrix4.identity()
-                ..setEntry(1, 3, widget.size * 0.5 * t)
-                ..rotateX(math.pi / 2 * t);
-              final Matrix4 backMatrix = Matrix4.identity()
-                ..setEntry(1, 3, -widget.size * 0.5 * (1 - t))
-                ..rotateX(math.pi / 2 * (1 - t));
-              return Stack(
-                children: <Widget>[
-                  Opacity(
-                    opacity: 1 - t,
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => _controller.forward(),
+      onExit: (_) => _controller.reverse(),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onPressed,
+        onTapDown: (_) => _controller.forward(),
+        onTapUp: (_) => _controller.reverse(),
+        onTapCancel: () => _controller.reverse(),
+        child: AnimatedBuilder(
+          animation: _progress,
+          builder: (BuildContext context, Widget? child) {
+            final double t = _progress.value;
+            final Matrix4 frontMatrix = Matrix4.identity()
+              ..setEntry(1, 3, widget.size * 0.5 * t)
+              ..rotateX(math.pi / 2 * t);
+            final Matrix4 backMatrix = Matrix4.identity()
+              ..setEntry(1, 3, -widget.size * 0.5 * (1 - t))
+              ..rotateX(math.pi / 2 * (1 - t));
+            return Stack(
+              children: <Widget>[
+                Opacity(
+                  opacity: 1 - t,
+                  child: Transform(
+                    alignment: Alignment.center,
+                    transform: frontMatrix,
+                    child: _face(
+                      widget.frontIcon,
+                      widget.background,
+                      widget.foreground,
+                    ),
+                  ),
+                ),
+                Positioned.fill(
+                  child: Opacity(
+                    opacity: t,
                     child: Transform(
                       alignment: Alignment.center,
-                      transform: frontMatrix,
+                      transform: backMatrix,
                       child: _face(
-                        widget.frontIcon,
-                        widget.background,
-                        widget.foreground,
+                        widget.backIcon,
+                        widget.backBackground,
+                        widget.backForeground,
                       ),
                     ),
                   ),
-                  Positioned.fill(
-                    child: Opacity(
-                      opacity: t,
-                      child: Transform(
-                        alignment: Alignment.center,
-                        transform: backMatrix,
-                        child: _face(
-                          widget.backIcon,
-                          widget.backBackground,
-                          widget.backForeground,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              );
-            },
-          ),
+                ),
+              ],
+            );
+          },
         ),
+      ),
     );
   }
 }
@@ -368,4 +371,3 @@ class _Spinner extends StatelessWidget {
     );
   }
 }
-

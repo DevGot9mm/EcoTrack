@@ -27,7 +27,7 @@ class WelcomeScreen extends StatelessWidget {
     _Slide(
       'body-jump-no-leaves',
       'See your impact',
-      'Log a trip, a meal or an hour of power — EcoTrack turns it into a number you can actually act on.',
+      'EcoTrack estimates emissions from everyday trips, meals, and home energy, so you can understand your footprint and find ways to reduce it.',
     ),
     _Slide(
       'body-bag',
@@ -122,7 +122,9 @@ class WelcomeScreen extends StatelessWidget {
         Positioned(
           top: 2,
           right: 28,
-          child: _skipButton(store, alignRight: true),
+          child: last
+              ? const SizedBox.shrink()
+              : _skipButton(store, alignRight: true),
         ),
       ],
     );
@@ -149,7 +151,12 @@ class WelcomeScreen extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            _skipButton(store, alignRight: true),
+            SizedBox(
+              height: 34,
+              child: last
+                  ? const SizedBox.shrink()
+                  : _skipButton(store, alignRight: true),
+            ),
             SizedBox(
               height: heroHeight,
               child: Center(child: _mascot(slide.img, mascotSize)),
@@ -198,7 +205,10 @@ class WelcomeScreen extends StatelessWidget {
         alignment: alignRight ? Alignment.centerRight : Alignment.centerLeft,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTap: store.finishOnboard,
+          onTap: () {
+            store.setAuthMode('login');
+            store.finishOnboard();
+          },
           child: Padding(
             padding: const EdgeInsets.symmetric(
                 horizontal: Eco.s4, vertical: Eco.s8),
@@ -306,7 +316,10 @@ class WelcomeScreen extends StatelessWidget {
           block: true,
           minHeight: compact ? 46 : 52,
           onPressed: last
-              ? store.finishOnboard
+              ? () {
+                  store.setAuthMode('signup');
+                  store.finishOnboard();
+                }
               : () => store.setOnboardSlide(index + 1),
         ),
         const SizedBox(height: Eco.s8),
@@ -315,7 +328,10 @@ class WelcomeScreen extends StatelessWidget {
           tone: EcoButtonTone.onDark,
           block: true,
           minHeight: compact ? 46 : 52,
-          onPressed: () => store.go(AppRoute.auth),
+          onPressed: () {
+            store.setAuthMode('login');
+            store.go(AppRoute.auth);
+          },
         ),
       ],
     );

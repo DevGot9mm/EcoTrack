@@ -10,7 +10,7 @@ class _SettingsSection extends StatelessWidget {
       _SettingsRow(
         icon: 'target',
         label: 'Carbon target',
-        trailing: '${fmt1(store.dailyTarget)} kg / day',
+        trailing: 'Below ${fmt1(store.dailyTarget)} kg/day',
         onTap: () => _showTargetPicker(context, store),
       ),
       _SettingsRow(
@@ -238,10 +238,10 @@ void _showTargetPicker(BuildContext context, EcoStore store) {
         return Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            const SheetTitle(title: 'Daily carbon target'),
+            const SheetTitle(title: 'Daily carbon limit'),
             const SizedBox(height: Eco.s4),
             Text(
-              'Pick the number you want EcoTrack to measure you against.',
+              'Choose a daily CO₂e limit you want to stay below.',
               style: F.role(context.type.bodySmall!,
                   color: cs.muted, height: 1.45),
               textAlign: TextAlign.center,
@@ -273,7 +273,7 @@ void _showTargetPicker(BuildContext context, EcoStore store) {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: <Widget>[
                             Text(
-                              '${value.toInt()} kg CO₂e per day',
+                              'Stay below ${value.toInt()} kg CO₂e/day',
                               style: F.b(15, wght: 800),
                             ),
                             Text(
@@ -319,4 +319,3 @@ Future<void> _showAccountSettings(
     ),
   );
 }
-

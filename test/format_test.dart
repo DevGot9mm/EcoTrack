@@ -22,7 +22,7 @@ void main() {
     test('groups thousands and formats date/time values', () {
       expect(groupThousands(1234567), '1,234,567');
       expect(groupThousands(-1234), '-1,234');
-      expect(longDate(DateTime(2026, 11, 6)), 'Friday 6 November');
+      expect(longDate(DateTime(2026, 11, 6)), 'Friday, 6 Nov 2026');
       expect(weekdayShort(DateTime(2026, 11, 6)), 'Fri');
       expect(dayLabelShort(DateTime(2026, 11, 6)), 'Fri 6 Nov');
       expect(timeLabel(DateTime(2026, 11, 6, 9, 5)), '09:05');

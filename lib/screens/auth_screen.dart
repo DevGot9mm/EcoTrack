@@ -4,6 +4,7 @@ import '../core/icons.dart';
 import '../state/store.dart';
 import '../core/theme.dart';
 import '../widgets/common.dart';
+import '../widgets/eco_dialog.dart';
 
 class AuthScreen extends StatefulWidget {
   const AuthScreen({super.key});
@@ -31,7 +32,22 @@ class _AuthScreenState extends State<AuthScreen> {
   String _alertText = '';
 
   @override
+  void initState() {
+    super.initState();
+    _nameFocus.addListener(_handleFocusChange);
+    _emailFocus.addListener(_handleFocusChange);
+    _passFocus.addListener(_handleFocusChange);
+  }
+
+  void _handleFocusChange() {
+    if (mounted) setState(() {});
+  }
+
+  @override
   void dispose() {
+    _nameFocus.removeListener(_handleFocusChange);
+    _emailFocus.removeListener(_handleFocusChange);
+    _passFocus.removeListener(_handleFocusChange);
     _name.dispose();
     _email.dispose();
     _pass.dispose();
@@ -46,28 +62,28 @@ class _AuthScreenState extends State<AuthScreen> {
     _badEmail = false;
     _badPass = false;
     _alertOn = false;
+    _alertText = '';
   }
 
   void _submit(EcoStore store) {
     final bool isLogin = store.authMode == 'login';
-    final bool nameOk = isLogin || _name.text.trim().length >= 2;
+    final bool nameOk = isLogin || _name.text.trim().isNotEmpty;
     final bool emailOk = _emailRe.hasMatch(_email.text.trim());
     final bool passOk = _pass.text.length >= 8;
 
     final List<String> msgs = <String>[];
-    if (!nameOk) msgs.add('name');
-    if (!emailOk) msgs.add('email');
-    if (!passOk) msgs.add('password');
+    if (!nameOk) msgs.add('enter a display name (one character is okay)');
+    if (!emailOk) msgs.add('enter an email like name@example.com');
+    if (!passOk) msgs.add('use a password with at least 8 characters');
 
     setState(() {
       _badName = !nameOk;
       _badEmail = !emailOk;
       _badPass = !passOk;
       if (msgs.isNotEmpty) {
-        _alertOn = true;
-        _alertText = msgs.length > 1
-            ? 'Please fix ${msgs.length} fields: ${msgs.join(', ')}.'
-            : 'Please check the highlighted field.';
+        _alertOn = msgs.length > 1;
+        _alertText = 'Please correct the highlighted fields: '
+            '${msgs.join('; ')}.';
       } else {
         _alertOn = false;
         _loading = true;
@@ -81,7 +97,37 @@ class _AuthScreenState extends State<AuthScreen> {
       store.setPlayerName(_name.text);
       setState(() => _loading = false);
       store.toast('Welcome to EcoTrack, ${store.playerName}!', kIcons['leaf']);
+      if (!isLogin) _showTutorialPrompt(store);
       store.go(AppRoute.home);
+    });
+  }
+
+  void _showTutorialPrompt(EcoStore store) {
+    showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (BuildContext dialogContext) => EcoDialog(
+        title: const Text('Would you like a quick tutorial?'),
+        content: const Text(
+          'Take a short tour of the main sections and try starting an activity.',
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Not now'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Show me around'),
+          ),
+        ],
+      ),
+    ).then((bool? wantsTutorial) {
+      if (wantsTutorial == true) {
+        store.startTutorial();
+      } else {
+        store.finishTutorial();
+      }
     });
   }
 
@@ -128,10 +174,13 @@ class _AuthScreenState extends State<AuthScreen> {
             textInputAction: textInputAction,
             focusNode: focusNode,
             onSubmitted: (_) => onSubmitted?.call(),
+            onChanged: (_) {
+              if (invalid || _alertOn) setState(_clearErrors);
+            },
             style: F.b(16),
             cursorColor: cs.leaf,
             decoration: InputDecoration(
-              hintText: hint,
+              hintText: focusNode?.hasFocus == true ? null : hint,
               errorText: invalid ? error : null,
               errorStyle: F.b(13, wght: 700, color: cs.danger),
             ),
@@ -251,10 +300,11 @@ class _AuthScreenState extends State<AuthScreen> {
                           _field(
                             label: 'Your name',
                             ctrl: _name,
-                            hint: 'Aya Rahman',
+                            hint: 'Jane Doe',
                             invalid: _badName,
                             error:
-                                'Enter the name you want shown on your profile.',
+                                'Enter a display name; one character is okay.',
+                            focusNode: _nameFocus,
                             keyboard: TextInputType.name,
                             textInputAction: TextInputAction.next,
                             onSubmitted: () => _emailFocus.requestFocus(),
@@ -266,7 +316,7 @@ class _AuthScreenState extends State<AuthScreen> {
                           hint: 'you@example.com',
                           invalid: _badEmail,
                           error:
-                              'That email does not look right — check for a missing @ or dot.',
+                              'Enter an email in the format name@example.com.',
                           keyboard: TextInputType.emailAddress,
                           textInputAction: TextInputAction.next,
                           focusNode: _emailFocus,
@@ -280,7 +330,7 @@ class _AuthScreenState extends State<AuthScreen> {
                           invalid: _badPass,
                           obscure: true,
                           error: isLogin
-                              ? 'Enter your password to continue.'
+                              ? 'The password is incorrect.'
                               : 'Use at least 8 characters so your account stays safe.',
                           helper: isLogin
                               ? null
@@ -320,7 +370,10 @@ class _AuthScreenState extends State<AuthScreen> {
                           leading: 'google',
                           tone: EcoButtonTone.ghost,
                           block: true,
-                          onPressed: () => store.go(AppRoute.home),
+                          onPressed: () {
+                            if (!isLogin) _showTutorialPrompt(store);
+                            store.go(AppRoute.home);
+                          },
                         ),
                         const SizedBox(height: 10),
                         EcoButton(
@@ -330,6 +383,7 @@ class _AuthScreenState extends State<AuthScreen> {
                           block: true,
                           onPressed: () {
                             store.setPlayerName('Guest');
+                            _showTutorialPrompt(store);
                             store.go(AppRoute.home);
                           },
                         ),

@@ -3,8 +3,10 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:ecotrack/main.dart';
 import 'package:ecotrack/models/models.dart';
+import 'package:ecotrack/screens/stats_screen.dart';
 import 'package:ecotrack/state/store.dart';
 import 'package:ecotrack/core/theme.dart';
+import 'package:ecotrack/widgets/charts.dart';
 import 'package:ecotrack/widgets/common.dart';
 import 'package:ecotrack/widgets/tab_bar.dart';
 import 'package:ecotrack/widgets/celebrations.dart';
@@ -149,6 +151,46 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('expanded statistics cards align and scale up the category chart',
+      (WidgetTester tester) async {
+    final EcoStore store = EcoStore();
+    addTearDown(store.dispose);
+    tester.view.physicalSize = const Size(900, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ecoTheme(),
+        home: EcoScope(
+          notifier: store,
+          child: const StatsScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Your trend'), findsOneWidget);
+    expect(
+      tester
+          .getSize(find.byKey(const ValueKey<String>('stats-trend-card')))
+          .height,
+      360,
+    );
+    expect(
+      tester
+          .getSize(find.byKey(const ValueKey<String>('stats-category-card')))
+          .height,
+      360,
+    );
+    expect(
+      tester.getSize(find.byType(DonutChart)).width,
+      greaterThan(180),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('tablet-sized app lays out onboarding and tips without overflow',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(768, 1024);
@@ -163,6 +205,10 @@ void main() {
     await tester.ensureVisible(find.text('Continue as guest'));
     await tester.tap(find.text('Continue as guest'));
     await tester.pumpAndSettle();
+    if (find.text('Would you like a quick tutorial?').evaluate().isNotEmpty) {
+      await tester.tap(find.text('Not now'));
+      await tester.pumpAndSettle();
+    }
     await tester.tap(find.byIcon(Icons.tips_and_updates_outlined));
     await tester.pumpAndSettle();
 

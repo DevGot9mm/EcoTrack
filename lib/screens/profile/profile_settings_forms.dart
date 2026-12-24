@@ -57,6 +57,9 @@ class _AccountSettingsFormState extends State<_AccountSettingsForm> {
         TextField(
           controller: _name,
           textCapitalization: TextCapitalization.words,
+          onChanged: (_) {
+            if (_error != null) setState(() => _error = null);
+          },
           decoration: InputDecoration(
             labelText: 'Display name',
             errorText: _error,
@@ -67,8 +70,9 @@ class _AccountSettingsFormState extends State<_AccountSettingsForm> {
           label: 'Save name',
           block: true,
           onPressed: () {
-            if (_name.text.trim().length < 2) {
-              setState(() => _error = 'Enter at least two characters.');
+            if (_name.text.trim().isEmpty) {
+              setState(() =>
+                  _error = 'Enter a display name; a single character is okay.');
               return;
             }
             widget.store.setPlayerName(_name.text);
@@ -589,9 +593,16 @@ class _ReportIssueFormState extends State<_ReportIssueForm> {
     final String details = _details.text.trim();
     if (title.length < 3 || details.length < 10) {
       setState(() {
-        _titleError = title.length < 3 ? 'Add a short title' : null;
-        _detailsError =
-            details.length < 10 ? 'Add at least 10 characters of detail' : null;
+        _titleError = title.isEmpty
+            ? 'Enter a short title for the report.'
+            : title.length < 3
+                ? 'The title must be at least 3 characters.'
+                : null;
+        _detailsError = details.isEmpty
+            ? 'Describe what happened.'
+            : details.length < 10
+                ? 'Add at least 10 characters describing what happened.'
+                : null;
       });
       return null;
     }
@@ -656,4 +667,3 @@ class _ReportIssueFormState extends State<_ReportIssueForm> {
     }
   }
 }
-

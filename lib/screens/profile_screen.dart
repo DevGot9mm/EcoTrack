@@ -11,6 +11,7 @@ import '../core/responsive.dart';
 import '../state/store.dart';
 import '../core/theme.dart';
 import '../widgets/common.dart';
+import '../widgets/eco_dialog.dart';
 import '../widgets/iso_social_button.dart';
 import '../widgets/sheets.dart';
 
@@ -139,11 +140,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 }
 
-
 Future<void> _confirmSignOut(BuildContext context, EcoStore store) async {
   final bool shouldSignOut = await showDialog<bool>(
         context: context,
-        builder: (BuildContext dialogContext) => AlertDialog(
+        builder: (BuildContext dialogContext) => EcoDialog(
           title: const Text('Log out?'),
           content: const Text(
             'This resets the local demo profile and restores its sample data.',

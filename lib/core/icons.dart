@@ -245,18 +245,7 @@ class _FoodIconPainter extends CustomPainter {
         ..lineTo(0.50, 0.20)
         ..moveTo(0.51, 0.26)
         ..cubicTo(0.58, 0.16, 0.70, 0.17, 0.74, 0.22);
-      final Path carrot = Path()
-        ..moveTo(0.69, 0.48)
-        ..lineTo(0.88, 0.44)
-        ..lineTo(0.74, 0.82)
-        ..close()
-        ..moveTo(0.71, 0.43)
-        ..lineTo(0.66, 0.31)
-        ..moveTo(0.73, 0.43)
-        ..lineTo(0.80, 0.30);
-      canvas
-        ..drawPath(apple, outline)
-        ..drawPath(carrot, outline);
+      canvas.drawPath(apple, outline);
     }
     canvas.restore();
   }

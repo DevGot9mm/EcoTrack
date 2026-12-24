@@ -9,6 +9,32 @@ import 'package:ecotrack/widgets/common.dart';
 import 'package:ecotrack/widgets/sheets.dart';
 
 void main() {
+  testWidgets('profile states daily and weekly targets as limits to stay below',
+      (WidgetTester tester) async {
+    final EcoStore store = EcoStore();
+    addTearDown(store.dispose);
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ecoTheme(),
+        home: EcoScope(
+          notifier: store,
+          child: const ProfileScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Carbon limits'), findsOneWidget);
+    expect(find.text('Below 42.0 kg/week'), findsOneWidget);
+    expect(find.text('Below 6.0 kg/day'), findsNWidgets(2));
+    expect(find.textContaining('kg used this week'), findsOneWidget);
+  });
+
   testWidgets('profile help shares issue reports and explains the project',
       (WidgetTester tester) async {
     final EcoStore store = EcoStore()..playerAvatar = 'face-happy';

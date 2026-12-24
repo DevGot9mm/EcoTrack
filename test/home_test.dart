@@ -3,6 +3,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:ecotrack/main.dart';
+import 'package:ecotrack/core/icons.dart';
 import 'package:ecotrack/models/models.dart';
 import 'package:ecotrack/screens/challenges_screen.dart';
 import 'package:ecotrack/screens/home_screen.dart';
@@ -71,7 +72,90 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
   });
 
-  testWidgets('home carousel actions work with drag and wheel scrolling',
+  testWidgets('today challenge can be claimed after its final check-in',
+      (WidgetTester tester) async {
+    final EcoStore store = EcoStore();
+    addTearDown(store.dispose);
+    final Challenge featured = store.challenges.firstWhere(
+      (Challenge challenge) => challenge.featured,
+    );
+    final DateTime today = DateTime.now();
+    final int target = featured.target.round();
+    for (int i = 0; i < target; i++) {
+      store.challengeDone(
+        featured.id,
+        now: DateTime(today.year, today.month, today.day)
+            .subtract(Duration(days: target - i - 1)),
+      );
+    }
+
+    expect(featured.state, ChallengeState.claimable);
+    expect(store.challengeCheckedInToday(featured.id), isTrue);
+    await tester.pump(const Duration(seconds: 3));
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ecoTheme(),
+        home: EcoScope(notifier: store, child: const HomeScreen()),
+      ),
+    );
+    await tester.pump();
+
+    final Finder claimButton =
+        find.widgetWithText(EcoButton, 'Claim ${featured.reward} pts');
+    await tester.ensureVisible(claimButton);
+    await tester.tap(claimButton);
+    await tester.pump();
+
+    expect(featured.state, ChallengeState.claimed);
+  });
+
+  testWidgets('featured challenge on challenges screen can be claimed',
+      (WidgetTester tester) async {
+    debugDisableCelebrationAnimations = true;
+    addTearDown(() => debugDisableCelebrationAnimations = false);
+    final EcoStore store = EcoStore();
+    addTearDown(store.dispose);
+    final Challenge featured = store.challenges.firstWhere(
+      (Challenge challenge) => challenge.featured,
+    );
+    final DateTime today = DateTime.now();
+    final int target = featured.target.round();
+    for (int i = 0; i < target; i++) {
+      store.challengeDone(
+        featured.id,
+        now: DateTime(today.year, today.month, today.day)
+            .subtract(Duration(days: target - i - 1)),
+      );
+    }
+
+    await tester.pump(const Duration(seconds: 3));
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ecoTheme(),
+        home: EcoScope(notifier: store, child: const ChallengesScreen()),
+      ),
+    );
+    await tester.pump();
+
+    final Finder claimButton =
+        find.widgetWithText(EcoButton, 'Claim ${featured.reward} pts');
+    await tester.tap(claimButton);
+    await tester.pump();
+
+    expect(featured.state, ChallengeState.claimed);
+  });
+
+  testWidgets('home banners keep their content without action buttons',
       (WidgetTester tester) async {
     final EcoStore store = EcoStore()..playerAvatar = 'face-happy';
     addTearDown(store.dispose);
@@ -92,19 +176,18 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('TODAY SO FAR'), findsOneWidget);
     expect(find.byType(PageView), findsOneWidget);
-    expect(tester.getSize(find.byType(PageView)).height, 246);
-    final Finder logButton =
-        find.byKey(const ValueKey<String>('home-banner-log-button'));
-    final double actionBottom = tester.getBottomLeft(logButton).dy;
-    expect(tester.getSize(logButton).height, lessThanOrEqualTo(48));
+    expect(tester.getSize(find.byType(PageView)).height, 214);
+    expect(find.text('Log activity'), findsNothing);
     final Finder todayCard =
         find.byKey(const ValueKey<String>('home-banner-today-card'));
-    final Finder todayProgress =
-        find.descendant(of: todayCard, matching: find.byType(EcoBar));
     expect(
-      tester.getTopLeft(logButton).dy - tester.getBottomLeft(todayProgress).dy,
-      closeTo(13, 1),
+      find.descendant(
+        of: todayCard,
+        matching: find.textContaining('Below '),
+      ),
+      findsOneWidget,
     );
+    expect(find.text('Below 42.0 kg/week'), findsOneWidget);
 
     final Offset bannerCenter = tester.getCenter(find.text('TODAY SO FAR'));
     await tester.dragFrom(
@@ -114,12 +197,13 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('A QUICK WIN'), findsOneWidget);
-    final Finder tipsButton =
-        find.byKey(const ValueKey<String>('home-banner-tips-button'));
-    expect(tester.getBottomLeft(tipsButton).dy, closeTo(actionBottom, 1));
-    await tester.tap(find.text('Explore Eco Tips'));
-    await tester.pumpAndSettle();
-    expect(store.route, AppRoute.tips);
+    expect(
+      find.text(
+        'Find easy ideas for lighter trips, meals, and home energy on our Tips page.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Explore Eco Tips'), findsNothing);
 
     final Offset carouselCenter = tester.getCenter(find.byType(PageView));
     await tester.sendEventToBinding(
@@ -131,13 +215,13 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('KEEP YOUR MOMENTUM'), findsOneWidget);
-    final Finder challengeButton =
-        find.byKey(const ValueKey<String>('home-banner-challenges-button'));
-    expect(tester.getBottomLeft(challengeButton).dy, closeTo(actionBottom, 1));
-    expect(tester.getSize(challengeButton).height, lessThanOrEqualTo(48));
-    await tester.tap(find.text('View challenges'));
-    await tester.pumpAndSettle();
-    expect(store.route, AppRoute.challenges);
+    expect(find.text('View challenges'), findsNothing);
+    expect(
+      find.byWidgetPredicate(
+        (Widget widget) => widget is EcoIcon && widget.name == 'flag',
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('dark mode switches app surfaces and keeps readable text',
@@ -154,9 +238,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Skip'));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Continue as guest'));
-    await tester.tap(find.text('Continue as guest'));
-    await tester.pumpAndSettle();
+    await _continueAsGuestWithoutTutorial(tester);
     await tester.tap(find.text('Profile').last);
     await tester.pumpAndSettle();
 
@@ -175,7 +257,7 @@ void main() {
         tester.widget<DefaultTextStyle>(
       find
           .ancestor(
-            of: find.text("This week's goal"),
+            of: find.text('Carbon limits'),
             matching: find.byType(DefaultTextStyle),
           )
           .first,
@@ -204,9 +286,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Skip'));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Continue as guest'));
-    await tester.tap(find.text('Continue as guest'));
-    await tester.pumpAndSettle();
+    await _continueAsGuestWithoutTutorial(tester);
 
     await tester.ensureVisible(find.text('I did this today'));
     await tester.tap(find.text('I did this today'));
@@ -232,9 +312,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Skip'));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Continue as guest'));
-    await tester.tap(find.text('Continue as guest'));
-    await tester.pumpAndSettle();
+    await _continueAsGuestWithoutTutorial(tester);
     await tester.ensureVisible(find.text('Small wins for today'));
 
     const List<String> tipTitles = <String>[
@@ -254,4 +332,14 @@ void main() {
     expect(cardSizes, hasLength(4));
     expect(cardSizes, everyElement(const Size(214, 142)));
   });
+}
+
+Future<void> _continueAsGuestWithoutTutorial(WidgetTester tester) async {
+  await tester.ensureVisible(find.text('Continue as guest'));
+  await tester.tap(find.text('Continue as guest'));
+  await tester.pumpAndSettle();
+  if (find.text('Would you like a quick tutorial?').evaluate().isNotEmpty) {
+    await tester.tap(find.text('Not now'));
+    await tester.pumpAndSettle();
+  }
 }
